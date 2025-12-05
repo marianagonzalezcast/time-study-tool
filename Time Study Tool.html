@@ -1,0 +1,2912 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Warehouse Activity Tracker</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+    <style>
+        :root {
+            /* Light theme colors */
+            --bg-gradient-start: #667eea;
+            --bg-gradient-end: #764ba2;
+            --container-bg: #ffffff;
+            --header-bg: #0071ce;
+            --header-text: #ffffff;
+            --card-bg: #f9fafb;
+            --card-border: #e5e7eb;
+            --card-active-bg: #eff6ff;
+            --card-active-border: #0071ce;
+            --text-primary: #1f2937;
+            --text-secondary: #374151;
+            --text-muted: #6b7280;
+            --input-border: #e5e7eb;
+            --input-bg: #ffffff;
+            --footer-bg: #f9fafb;
+            --notes-bg: #f9fafb;
+            --activity-default: #e5e7eb;
+            --scrollbar-track: #f1f1f1;
+            --scrollbar-thumb: #888888;
+        }
+
+        body.dark-theme {
+            /* Dark theme colors */
+            --bg-gradient-start: #1e293b;
+            --bg-gradient-end: #0f172a;
+            --container-bg: #1e293b;
+            --header-bg: #0369a1;
+            --header-text: #f8fafc;
+            --card-bg: #334155;
+            --card-border: #475569;
+            --card-active-bg: #1e3a5f;
+            --card-active-border: #0ea5e9;
+            --text-primary: #f1f5f9;
+            --text-secondary: #e2e8f0;
+            --text-muted: #94a3b8;
+            --input-border: #475569;
+            --input-bg: #1e293b;
+            --footer-bg: #334155;
+            --notes-bg: #334155;
+            --activity-default: #475569;
+            --scrollbar-track: #334155;
+            --scrollbar-thumb: #64748b;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, var(--bg-gradient-start) 0%, var(--bg-gradient-end) 100%);
+            min-height: 100vh;
+            padding: 20px;
+            transition: background 0.3s ease;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: var(--container-bg);
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+            transition: background 0.3s ease;
+        }
+
+        .header {
+            background: var(--header-bg);
+            color: var(--header-text);
+            padding: 24px 32px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            transition: background 0.3s ease;
+        }
+
+        .header-row-1 {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+
+        .header-row-2 {
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+
+        .theme-toggle {
+            background: rgba(255, 255, 255, 0.2);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            color: var(--header-text);
+            padding: 8px 16px;
+            font-size: 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 48px;
+            height: 48px;
+        }
+
+        .theme-toggle:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: scale(1.05);
+        }
+
+        .theme-toggle:focus {
+            outline: 3px solid var(--header-text);
+            outline-offset: 2px;
+        }
+
+        .header h1 {
+            font-size: 28px;
+            font-weight: 600;
+        }
+
+        .timer-section {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .timer {
+            font-size: 36px;
+            font-weight: 700;
+            font-family: 'Courier New', monospace;
+            letter-spacing: 2px;
+        }
+
+        .clock-container {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+        }
+
+        .real-time-clock {
+            font-size: 18px;
+            font-weight: 600;
+            font-family: 'Courier New', monospace;
+            opacity: 0.9;
+        }
+
+        .timezone-label {
+            font-size: 12px;
+            opacity: 0.7;
+            margin-top: 2px;
+        }
+
+        .control-btn {
+            padding: 12px 28px;
+            font-size: 16px;
+            font-weight: 600;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .control-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+        }
+
+        .control-btn:active:not(:disabled) {
+            transform: translateY(0);
+        }
+
+        .control-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .start-btn {
+            background: #10b981;
+            color: white;
+        }
+
+        .stop-btn {
+            background: #ef4444;
+            color: white;
+        }
+
+        .reset-btn {
+            background: #f59e0b;
+            color: white;
+        }
+
+        .export-btn {
+            background: #8b5cf6;
+            color: white;
+        }
+
+        .person-count-selector {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 8px 16px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+        }
+
+        .person-count-selector label {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--header-text);
+        }
+
+        .person-count-selector select {
+            padding: 8px 12px;
+            font-size: 14px;
+            font-weight: 600;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-radius: 6px;
+            background: var(--input-bg);
+            color: var(--text-primary);
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .person-count-selector select:hover:not(:disabled) {
+            border-color: rgba(255, 255, 255, 0.5);
+        }
+
+        .person-count-selector select:focus {
+            outline: 3px solid var(--header-text);
+            outline-offset: 2px;
+        }
+
+        .person-count-selector select:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* Activity Configuration Modal */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.7);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: var(--container-bg);
+            border-radius: 16px;
+            max-width: 700px;
+            width: 100%;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+        }
+
+        .modal-header {
+            background: var(--header-bg);
+            color: var(--header-text);
+            padding: 20px 24px;
+            border-radius: 16px 16px 0 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-header h2 {
+            font-size: 22px;
+            font-weight: 600;
+        }
+
+        .modal-close {
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            color: var(--header-text);
+            font-size: 28px;
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+
+        .modal-close:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .modal-body {
+            padding: 24px;
+        }
+
+        .preset-section {
+            margin-bottom: 24px;
+            padding-bottom: 24px;
+            border-bottom: 2px solid var(--card-border);
+        }
+
+        .preset-section h3 {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 12px;
+        }
+
+        .preset-buttons {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .preset-btn {
+            padding: 10px 16px;
+            font-size: 14px;
+            font-weight: 600;
+            background: var(--card-bg);
+            color: var(--text-primary);
+            border: 2px solid var(--card-border);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .preset-btn:hover {
+            border-color: #0071ce;
+            background: var(--card-active-bg);
+        }
+
+        .activities-list {
+            margin-bottom: 16px;
+        }
+
+        .activity-config-item {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            padding: 12px;
+            background: var(--card-bg);
+            border: 2px solid var(--card-border);
+            border-radius: 8px;
+            margin-bottom: 8px;
+        }
+
+        .activity-config-item input[type="text"] {
+            flex: 1;
+            padding: 8px 12px;
+            font-size: 14px;
+            border: 1px solid var(--input-border);
+            border-radius: 6px;
+            background: var(--input-bg);
+            color: var(--text-primary);
+        }
+
+        .activity-config-item input[type="text"]:focus {
+            outline: none;
+            border-color: #0071ce;
+        }
+
+        .value-added-checkbox {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            white-space: nowrap;
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+
+        .value-added-checkbox input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+        }
+
+        .value-added-checkbox label {
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .delete-activity-btn {
+            background: #ef4444;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            font-size: 14px;
+            font-weight: 600;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .delete-activity-btn:hover {
+            background: #dc2626;
+        }
+
+        .add-activity-section {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 24px;
+        }
+
+        .add-activity-input {
+            flex: 1;
+            padding: 12px 16px;
+            font-size: 14px;
+            border: 2px solid var(--input-border);
+            border-radius: 8px;
+            background: var(--input-bg);
+            color: var(--text-primary);
+        }
+
+        .add-activity-input:focus {
+            outline: none;
+            border-color: #0071ce;
+        }
+
+        .add-activity-btn {
+            padding: 12px 24px;
+            font-size: 14px;
+            font-weight: 600;
+            background: #10b981;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .add-activity-btn:hover {
+            background: #059669;
+        }
+
+        .modal-footer {
+            padding: 16px 24px;
+            background: var(--footer-bg);
+            border-top: 2px solid var(--card-border);
+            display: flex;
+            justify-content: flex-end;
+            gap: 12px;
+        }
+
+        .modal-footer button {
+            padding: 12px 24px;
+            font-size: 14px;
+            font-weight: 600;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .modal-cancel-btn {
+            background: var(--card-bg);
+            color: var(--text-primary);
+            border: 2px solid var(--card-border);
+        }
+
+        .modal-cancel-btn:hover {
+            background: var(--card-active-bg);
+        }
+
+        .modal-save-btn {
+            background: #0071ce;
+            color: white;
+        }
+
+        .modal-save-btn:hover {
+            background: #005ba8;
+        }
+
+        .configure-activities-btn {
+            background: rgba(255, 255, 255, 0.2);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            color: var(--header-text);
+            padding: 10px 20px;
+            font-size: 14px;
+            font-weight: 600;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .configure-activities-btn:hover:not(:disabled) {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .configure-activities-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .activity-count-badge {
+            background: rgba(255, 255, 255, 0.3);
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+            margin-left: 8px;
+        }
+
+        /* Analytics Modal */
+        .analytics-modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 1001;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        .analytics-modal-overlay.active {
+            display: flex;
+        }
+
+        .analytics-content {
+            background: var(--container-bg);
+            border-radius: 16px;
+            max-width: 1200px;
+            width: 100%;
+            max-height: 95vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+        }
+
+        .analytics-header {
+            background: var(--header-bg);
+            color: var(--header-text);
+            padding: 20px 24px;
+            border-radius: 16px 16px 0 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        .analytics-header h2 {
+            font-size: 22px;
+            font-weight: 600;
+        }
+
+        .analytics-body {
+            padding: 24px;
+            color: var(--text-primary);
+        }
+
+        .analytics-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 24px;
+            margin-bottom: 24px;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .stat-card {
+            background: var(--card-bg);
+            border: 2px solid var(--card-border);
+            border-radius: 8px;
+            padding: 12px 16px;
+            text-align: center;
+        }
+
+        .stat-card h4 {
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--text-muted);
+            margin-bottom: 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .stat-value {
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 3px;
+        }
+
+        .stat-label {
+            font-size: 11px;
+            color: var(--text-secondary);
+        }
+
+        .section-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin: 24px 0 12px 0;
+            padding-bottom: 6px;
+            border-bottom: 2px solid var(--card-border);
+        }
+
+        .section-title:first-child {
+            margin-top: 0;
+        }
+
+        .chart-card {
+            background: var(--card-bg);
+            border: 2px solid var(--card-border);
+            border-radius: 12px;
+            padding: 20px;
+        }
+
+        .chart-card h3 {
+            font-size: 15px;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 12px;
+            text-align: center;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 350px;
+        }
+
+        .chart-container.horizontal {
+            height: 120px;
+        }
+
+        .analytics-footer {
+            padding: 16px 24px;
+            background: var(--footer-bg);
+            border-top: 2px solid var(--card-border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            position: sticky;
+            bottom: 0;
+        }
+
+        .download-image-btn {
+            background: #10b981;
+            color: white;
+            padding: 12px 24px;
+            font-size: 14px;
+            font-weight: 600;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .download-image-btn:hover {
+            background: #059669;
+        }
+
+        .analyze-btn {
+            background: #f59e0b;
+            color: white;
+        }
+
+        .analyze-btn:hover {
+            background: #d97706;
+        }
+
+        /* Print-friendly styles */
+        @media print {
+            .analytics-header,
+            .analytics-footer {
+                display: none;
+            }
+            
+            .analytics-content {
+                max-width: 100%;
+                box-shadow: none;
+            }
+            
+            .analytics-body {
+                padding: 20px;
+            }
+            
+            .chart-card,
+            .stat-card {
+                break-inside: avoid;
+                page-break-inside: avoid;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .analytics-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .chart-container {
+                height: 300px;
+            }
+            
+            .chart-container.horizontal {
+                height: 100px;
+            }
+        }
+
+        .main-content {
+            padding: 32px;
+        }
+
+        .people-grid {
+            display: flex;
+            gap: 16px;
+            margin-bottom: 32px;
+            overflow-x: auto;
+        }
+
+        .people-grid::-webkit-scrollbar {
+            height: 8px;
+        }
+
+        .people-grid::-webkit-scrollbar-track {
+            background: var(--scrollbar-track);
+            border-radius: 4px;
+        }
+
+        .people-grid::-webkit-scrollbar-thumb {
+            background: var(--scrollbar-thumb);
+            border-radius: 4px;
+        }
+
+        .people-grid::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+
+        .person-card {
+            border: 2px solid var(--card-border);
+            border-radius: 12px;
+            padding: 20px;
+            background: var(--card-bg);
+            transition: all 0.3s;
+            flex: 1;
+            min-width: 240px;
+        }
+
+        .person-card.active {
+            border-color: var(--card-active-border);
+            background: var(--card-active-bg);
+            box-shadow: 0 4px 12px rgba(0, 113, 206, 0.15);
+        }
+
+        .person-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .person-name {
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        .person-description {
+            width: 100%;
+            padding: 8px 12px;
+            font-size: 13px;
+            font-family: inherit;
+            border: 1px solid var(--input-border);
+            border-radius: 6px;
+            background: var(--input-bg);
+            color: var(--text-secondary);
+            margin-bottom: 12px;
+            transition: all 0.2s;
+        }
+
+        .person-description:focus {
+            outline: none;
+            border-color: #0071ce;
+        }
+
+        .person-description::placeholder {
+            color: var(--text-muted);
+            opacity: 0.7;
+        }
+
+        .current-activity {
+            font-size: 14px;
+            padding: 4px 12px;
+            border-radius: 20px;
+            background: var(--activity-default);
+            color: var(--text-secondary);
+            font-weight: 600;
+            max-width: 100%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        /* Dynamic activity colors - will be applied via inline styles */
+        .current-activity.active-state {
+            background: #d1fae5;
+            color: #065f46;
+        }
+
+        .activity-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .activity-btn {
+            padding: 12px 16px;
+            font-size: 14px;
+            font-weight: 600;
+            border: 2px solid transparent;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+            background: var(--input-bg);
+            color: var(--text-secondary);
+            text-align: left;
+            position: relative;
+        }
+
+        .activity-btn:hover:not(:disabled):not(.active) {
+            border-color: #0071ce;
+            background: #f0f9ff;
+        }
+
+        .activity-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .activity-btn.active {
+            background: #0071ce;
+            color: white;
+            border-color: #0071ce;
+        }
+
+        .notes-section {
+            margin-top: 32px;
+            padding-top: 32px;
+            border-top: 2px solid #e5e7eb;
+        }
+
+        .notes-section h2 {
+            font-size: 20px;
+            margin-bottom: 12px;
+            color: var(--text-primary);
+        }
+
+        .note-input-container {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .note-input {
+            flex: 1;
+            padding: 12px 16px;
+            font-size: 14px;
+            font-family: inherit;
+            border: 2px solid var(--input-border);
+            border-radius: 8px;
+            background: var(--input-bg);
+            color: var(--text-primary);
+            transition: border-color 0.2s;
+        }
+
+        .note-input::placeholder {
+            color: var(--text-muted);
+        }
+
+        .note-input:focus {
+            outline: none;
+            border-color: #0071ce;
+        }
+
+        .add-note-btn {
+            padding: 12px 24px;
+            font-size: 14px;
+            font-weight: 600;
+            background: #0071ce;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+
+        .add-note-btn:hover:not(:disabled) {
+            background: #005ba8;
+            transform: translateY(-1px);
+        }
+
+        .add-note-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .notes-log {
+            max-height: 200px;
+            overflow-y: auto;
+            border: 2px solid var(--input-border);
+            border-radius: 8px;
+            background: var(--notes-bg);
+        }
+
+        .notes-log:empty::before {
+            content: 'No notes yet. Add your first observation above.';
+            display: block;
+            padding: 20px;
+            color: var(--text-muted);
+            text-align: center;
+            font-style: italic;
+        }
+
+        .note-item {
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--card-border);
+            display: flex;
+            gap: 12px;
+            align-items: flex-start;
+        }
+
+        .note-item:last-child {
+            border-bottom: none;
+        }
+
+        .note-timestamp {
+            font-family: 'Courier New', monospace;
+            font-weight: 700;
+            color: #0071ce;
+            white-space: nowrap;
+            font-size: 13px;
+        }
+
+        .note-text {
+            flex: 1;
+            color: var(--text-secondary);
+            font-size: 14px;
+            word-wrap: break-word;
+        }
+
+        .note-delete {
+            background: none;
+            border: none;
+            color: #ef4444;
+            cursor: pointer;
+            font-size: 18px;
+            padding: 0;
+            width: 24px;
+            height: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 4px;
+            transition: background 0.2s;
+        }
+
+        .note-delete:hover {
+            background: #fee2e2;
+        }
+
+        .notes-log::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .notes-log::-webkit-scrollbar-track {
+            background: var(--scrollbar-track);
+            border-radius: 4px;
+        }
+
+        .notes-log::-webkit-scrollbar-thumb {
+            background: var(--scrollbar-thumb);
+            border-radius: 4px;
+        }
+
+        .notes-log::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+
+        .footer {
+            background: var(--footer-bg);
+            padding: 20px 32px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 16px;
+            border-top: 2px solid var(--card-border);
+        }
+
+        .footer-info {
+            font-size: 14px;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .auto-save-indicator {
+            font-size: 12px;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .save-icon {
+            color: #10b981;
+            font-weight: bold;
+        }
+
+        /* Accessibility improvements */
+        .activity-btn:focus,
+        .control-btn:focus,
+        .note-input:focus,
+        .add-note-btn:focus,
+        .note-delete:focus {
+            outline: 3px solid #0071ce;
+            outline-offset: 2px;
+        }
+
+        /* Screen reader only text */
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            white-space: nowrap;
+            border-width: 0;
+        }
+
+        @media (max-width: 768px) {
+            .header-row-1 {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+
+            .header-row-2 {
+                width: 100%;
+                justify-content: center;
+                flex-wrap: wrap;
+            }
+
+            .header-left,
+            .header-right {
+                width: 100%;
+                justify-content: flex-start;
+            }
+
+            .people-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <div class="header-row-1">
+                <div class="header-left">
+                    <h1>📊 Warehouse Activity Tracker</h1>
+                    <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark mode" title="Toggle dark/light theme">🌙</button>
+                </div>
+                <div class="header-right">
+                    <div class="person-count-selector">
+                        <label for="personCount">Associates:</label>
+                        <select id="personCount" aria-label="Select number of associates">
+                            <option value="1">1 Associate</option>
+                            <option value="2">2 Associates</option>
+                            <option value="3">3 Associates</option>
+                            <option value="4">4 Associates</option>
+                            <option value="5" selected>5 Associates</option>
+                        </select>
+                    </div>
+                    <button class="configure-activities-btn" id="configureActivitiesBtn" aria-label="Configure activities">
+                        ⚙️ Configure Activities<span class="activity-count-badge" id="activityCountBadge">5</span>
+                    </button>
+                    <div class="clock-container">
+                        <div class="real-time-clock" id="realTimeClock">--:--:-- --</div>
+                        <div class="timezone-label">EST</div>
+                    </div>
+                </div>
+            </div>
+            <div class="header-row-2">
+                <div class="timer" id="timer" role="timer" aria-live="polite" aria-atomic="true">00:00:00</div>
+                <button class="control-btn start-btn" id="startBtn" aria-label="Start tracking session">Start</button>
+                <button class="control-btn stop-btn" id="stopBtn" disabled aria-label="Stop tracking session">Stop</button>
+                <button class="control-btn reset-btn" id="resetBtn" disabled aria-label="Reset all data">Reset</button>
+            </div>
+        </header>
+
+        <main class="main-content">
+            <div class="people-grid" id="peopleGrid" role="region" aria-label="Activity tracking grid">
+                <!-- Associate cards will be generated by JavaScript -->
+            </div>
+
+            <section class="notes-section">
+                <h2>📝 Timestamped Notes</h2>
+                <div class="note-input-container">
+                    <input 
+                        type="text" 
+                        class="note-input" 
+                        id="noteInput" 
+                        placeholder="Enter observation or note... (Press Enter or click Add)"
+                        aria-label="Note text input"
+                        maxlength="500">
+                    <button class="add-note-btn" id="addNoteBtn" aria-label="Add timestamped note">
+                        ➕ Add Note
+                    </button>
+                </div>
+                <div class="notes-log" id="notesLog" role="log" aria-live="polite" aria-label="Notes log"></div>
+            </section>
+        </main>
+
+        <!-- Activity Configuration Modal -->
+        <div class="modal-overlay" id="activityModal" role="dialog" aria-labelledby="modalTitle" aria-modal="true">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 id="modalTitle">⚙️ Configure Activities</h2>
+                    <button class="modal-close" id="modalCloseBtn" aria-label="Close modal">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <div class="preset-section">
+                        <h3>📦 Quick Presets</h3>
+                        <div class="preset-buttons">
+                            <button class="preset-btn" data-preset="receiving">Receiving Dock</button>
+                            <button class="preset-btn" data-preset="caselot">Caselot</button>
+                            <button class="preset-btn" data-preset="shipping">Shipping/Loading</button>
+                            <button class="preset-btn" data-preset="warehouse">General Warehouse</button>
+                            <button class="preset-btn" data-preset="custom">Start Fresh</button>
+                        </div>
+                    </div>
+                    
+                    <h3 style="margin-bottom: 12px; color: var(--text-primary);">Current Activities</h3>
+                    <div class="activities-list" id="activitiesConfigList">
+                        <!-- Activity config items will be generated here -->
+                    </div>
+                    
+                    <div class="add-activity-section">
+                        <input 
+                            type="text" 
+                            class="add-activity-input" 
+                            id="newActivityInput" 
+                            placeholder="Enter new activity name (e.g., 'Stocking Shelves')" 
+                            maxlength="50"
+                            aria-label="New activity name">
+                        <button class="add-activity-btn" id="addActivityBtn" aria-label="Add new activity">
+                            ➕ Add Activity
+                        </button>
+                    </div>
+                    
+                    <p style="color: var(--text-muted); font-size: 13px; margin-top: 8px;">
+                        💡 Tip: You need at least 1 activity to track. Common activities include specific tasks for your area.
+                    </p>
+                </div>
+                <div class="modal-footer">
+                    <button class="modal-cancel-btn" id="modalCancelBtn">Cancel</button>
+                    <button class="modal-save-btn" id="modalSaveBtn">Save & Apply</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Analytics Modal -->
+        <div class="analytics-modal-overlay" id="analyticsModal" role="dialog" aria-labelledby="analyticsTitle" aria-modal="true">
+            <div class="analytics-content">
+                <div class="analytics-header">
+                    <h2 id="analyticsTitle">📊 Data Analytics Dashboard</h2>
+                    <button class="modal-close" id="analyticsCloseBtn" aria-label="Close analytics">&times;</button>
+                </div>
+                <div class="analytics-body" id="analyticsBody">
+                    <div class="analytics-grid" id="chartsContainer">
+                        <!-- Charts will be generated here -->
+                    </div>
+                </div>
+                <div class="analytics-footer">
+                    <div style="color: var(--text-muted); font-size: 14px;">
+                        💡 Tip: Click "Download Charts" to save all visualizations as an image
+                    </div>
+                    <button class="download-image-btn" id="downloadChartsBtn" aria-label="Download charts as image">
+                        💾 Download Charts as Image
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <footer class="footer">
+            <div class="footer-info">
+                <div>
+                    <strong>Total Events:</strong> <span id="eventCount">0</span>
+                </div>
+                <div class="auto-save-indicator">
+                    <span class="save-icon">💾</span>
+                    <span>Auto-save enabled</span>
+                </div>
+            </div>
+            <div style="display: flex; gap: 12px;">
+                <button class="control-btn export-btn" id="exportBtn" aria-label="Export data to CSV file">📥 Export to CSV</button>
+                <button class="control-btn analyze-btn" id="analyzeBtn" aria-label="Analyze data and generate charts">📊 Analyze Data</button>
+            </div>
+        </footer>
+    </div>
+
+    <script>
+        // Application State
+        const state = {
+            isRunning: false,
+            startTime: null,
+            elapsedSeconds: 0,
+            timerInterval: null,
+            people: [],
+            events: [],
+            notes: [], // Changed to array of timestamped notes
+            isDarkTheme: false,
+            personCount: 5, // Default to 5 associates
+            activityColors: {}, // Store custom colors per activity
+            realTimeClockInterval: null // For EST clock updates
+        };
+
+        // EST Time functions
+        function getESTTime() {
+            const now = new Date();
+            // Convert to EST (UTC-5) or EDT (UTC-4) automatically
+            const estTime = new Date(now.toLocaleString('en-US', { timeZone: 'America/New_York' }));
+            return estTime;
+        }
+
+        function formatESTTime(date) {
+            const hours = date.getHours();
+            const minutes = date.getMinutes();
+            const seconds = date.getSeconds();
+            const ampm = hours >= 12 ? 'PM' : 'AM';
+            const displayHours = hours % 12 || 12;
+            return `${pad(displayHours)}:${pad(minutes)}:${pad(seconds)} ${ampm}`;
+        }
+
+        function formatESTDateTime(date) {
+            const month = date.getMonth() + 1;
+            const day = date.getDate();
+            const year = date.getFullYear();
+            const timeStr = formatESTTime(date);
+            return `${month}/${day}/${year} ${timeStr}`;
+        }
+
+        function updateRealTimeClock() {
+            const estTime = getESTTime();
+            document.getElementById('realTimeClock').textContent = formatESTTime(estTime);
+        }
+
+        function startRealTimeClock() {
+            updateRealTimeClock();
+            state.realTimeClockInterval = setInterval(updateRealTimeClock, 1000);
+        }
+
+        // Activity presets for different warehouse areas
+        const activityPresets = {
+            receiving: [
+                { id: 'unloading', label: '🚚 Unloading Trucks', valueAdded: true },
+                { id: 'scanning', label: '📱 Scanning/Checking In', valueAdded: true },
+                { id: 'sorting', label: '📦 Sorting Items', valueAdded: true },
+                { id: 'staging', label: '📋 Staging Product', valueAdded: true },
+                { id: 'idle', label: '⏸️ Idle/Break', valueAdded: false },
+                { id: 'not-in-area', label: '🚫 Not in Area', valueAdded: false }
+            ],
+            caselot: [
+                { id: 'picking', label: '🛒 Picking Items', valueAdded: true },
+                { id: 'packing', label: '📦 Packing Orders', valueAdded: true },
+                { id: 'labeling', label: '🏷️ Labeling/Taping', valueAdded: true },
+                { id: 'idle', label: '⏸️ Idle/Break', valueAdded: false },
+                { id: 'not-in-area', label: '🚫 Not in Area', valueAdded: false }
+            ],
+            shipping: [
+                { id: 'loading', label: '🚚 Loading Trucks', valueAdded: true },
+                { id: 'staging', label: '📋 Staging for Shipment', valueAdded: true },
+                { id: 'scanning', label: '📱 Scanning Out', valueAdded: true },
+                { id: 'wrapping', label: '🎀 Wrapping Pallets', valueAdded: true },
+                { id: 'idle', label: '⏸️ Idle/Break', valueAdded: false },
+                { id: 'not-in-area', label: '🚫 Not in Area', valueAdded: false }
+            ],
+            warehouse: [
+                { id: 'building-pallets', label: '📦 Building Pallets', valueAdded: true },
+                { id: 'power-equipment', label: '🚜 Power Equipment', valueAdded: true },
+                { id: 'stocking', label: '📤 Stocking Shelves', valueAdded: true },
+                { id: 'organizing', label: '📋 Organizing Area', valueAdded: true },
+                { id: 'idle', label: '⏸️ Idle/Break', valueAdded: false },
+                { id: 'not-in-area', label: '🚫 Not in Area', valueAdded: false }
+            ],
+            custom: []
+        };
+
+        // Default activities (General Warehouse)
+        let activities = [...activityPresets.warehouse];
+        let tempActivities = []; // Temporary storage for modal editing
+
+        // LocalStorage key
+        const STORAGE_KEY = 'warehouseTrackerData';
+
+        // Save state to localStorage
+        function saveState() {
+            const stateToSave = {
+                isRunning: state.isRunning,
+                startTime: state.startTime,
+                elapsedSeconds: state.elapsedSeconds,
+                people: state.people,
+                events: state.events,
+                notes: state.notes,
+                personCount: state.personCount,
+                activities: activities,
+                isDarkTheme: state.isDarkTheme,
+                savedAt: Date.now()
+            };
+            
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(stateToSave));
+            } catch (error) {
+                console.error('Error saving state:', error);
+            }
+        }
+
+        // Load state from localStorage
+        function loadState() {
+            try {
+                const savedData = localStorage.getItem(STORAGE_KEY);
+                if (!savedData) return false;
+
+                const parsed = JSON.parse(savedData);
+                
+                // Restore state
+                state.elapsedSeconds = parsed.elapsedSeconds || 0;
+                state.events = parsed.events || [];
+                state.notes = parsed.notes || [];
+                state.personCount = parsed.personCount || 5;
+                state.isDarkTheme = parsed.isDarkTheme || false;
+                
+                // Restore activities
+                if (parsed.activities && parsed.activities.length > 0) {
+                    activities = parsed.activities;
+                }
+                
+                // Restore people and migrate old "Person" names to "Associate"
+                if (parsed.people && parsed.people.length > 0) {
+                    state.people = parsed.people.map(person => {
+                        // Migrate old "Person X" names to "Associate X"
+                        if (person.name && person.name.startsWith('Person ')) {
+                            person.name = person.name.replace('Person ', 'Associate ');
+                        }
+                        return person;
+                    });
+                }
+                
+                // Handle timer resume if it was running
+                if (parsed.isRunning) {
+                    // Calculate elapsed time since save
+                    const now = Date.now();
+                    const savedAt = parsed.savedAt || now;
+                    const additionalSeconds = Math.floor((now - savedAt) / 1000);
+                    state.elapsedSeconds += additionalSeconds;
+                    
+                    // Auto-resume timer
+                    const resume = confirm(
+                        'You had an active tracking session.\n\n' +
+                        'Elapsed time: ' + formatTime(state.elapsedSeconds) + '\n\n' +
+                        'Would you like to resume tracking?'
+                    );
+                    
+                    if (resume) {
+                        // Resume timer
+                        setTimeout(() => {
+                            startTimer();
+                        }, 100);
+                    } else {
+                        // Stop all active activities
+                        state.people.forEach(person => {
+                            person.currentActivity = null;
+                            person.activityStartTime = null;
+                            person.activityStartTimeEST = null;
+                        });
+                    }
+                }
+                
+                return true;
+            } catch (error) {
+                console.error('Error loading state:', error);
+                return false;
+            }
+        }
+
+        // Clear saved state
+        function clearSavedState() {
+            try {
+                localStorage.removeItem(STORAGE_KEY);
+            } catch (error) {
+                console.error('Error clearing state:', error);
+            }
+        }
+
+        // Get color for activity based on index or content
+        function getActivityColor(activityId, index) {
+            const colors = [
+                { bg: '#10b981', border: '#10b981', text: '#ffffff' }, // Green
+                { bg: '#3b82f6', border: '#3b82f6', text: '#ffffff' }, // Blue
+                { bg: '#f59e0b', border: '#f59e0b', text: '#ffffff' }, // Orange
+                { bg: '#ef4444', border: '#ef4444', text: '#ffffff' }, // Red
+                { bg: '#8b5cf6', border: '#8b5cf6', text: '#ffffff' }, // Purple
+                { bg: '#06b6d4', border: '#06b6d4', text: '#ffffff' }, // Cyan
+                { bg: '#ec4899', border: '#ec4899', text: '#ffffff' }, // Pink
+                { bg: '#14b8a6', border: '#14b8a6', text: '#ffffff' }, // Teal
+                { bg: '#f97316', border: '#f97316', text: '#ffffff' }, // Deep Orange
+                { bg: '#6366f1', border: '#6366f1', text: '#ffffff' }  // Indigo
+            ];
+            
+            return colors[index % colors.length];
+        }
+
+        // Activity Configuration Functions
+        function openActivityModal() {
+            if (state.isRunning) {
+                alert('Please stop the timer before configuring activities.');
+                return;
+            }
+            
+            // Copy current activities to temp for editing
+            tempActivities = JSON.parse(JSON.stringify(activities));
+            renderActivityConfig();
+            document.getElementById('activityModal').classList.add('active');
+            document.getElementById('newActivityInput').focus();
+        }
+
+        function closeActivityModal() {
+            document.getElementById('activityModal').classList.remove('active');
+        }
+
+        function renderActivityConfig() {
+            const list = document.getElementById('activitiesConfigList');
+            list.innerHTML = '';
+
+            if (tempActivities.length === 0) {
+                list.innerHTML = '<p style="color: var(--text-muted); text-align: center; padding: 20px;">No activities yet. Add your first activity below or choose a preset.</p>';
+                return;
+            }
+
+            tempActivities.forEach((activity, index) => {
+                const item = document.createElement('div');
+                item.className = 'activity-config-item';
+
+                const input = document.createElement('input');
+                input.type = 'text';
+                input.value = activity.label;
+                input.maxLength = 50;
+                input.setAttribute('aria-label', `Activity name ${index + 1}`);
+                input.addEventListener('input', (e) => {
+                    tempActivities[index].label = e.target.value;
+                });
+
+                // Value Added checkbox
+                const valueAddedContainer = document.createElement('div');
+                valueAddedContainer.className = 'value-added-checkbox';
+
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.id = `va-checkbox-${index}`;
+                checkbox.checked = activity.valueAdded || false;
+                checkbox.setAttribute('aria-label', `Mark as value added`);
+                checkbox.addEventListener('change', (e) => {
+                    tempActivities[index].valueAdded = e.target.checked;
+                });
+
+                const checkboxLabel = document.createElement('label');
+                checkboxLabel.htmlFor = `va-checkbox-${index}`;
+                checkboxLabel.textContent = 'Value Added';
+
+                valueAddedContainer.appendChild(checkbox);
+                valueAddedContainer.appendChild(checkboxLabel);
+
+                const deleteBtn = document.createElement('button');
+                deleteBtn.className = 'delete-activity-btn';
+                deleteBtn.textContent = '🗑️ Delete';
+                deleteBtn.setAttribute('aria-label', 'Delete activity');
+                deleteBtn.addEventListener('click', () => {
+                    if (tempActivities.length <= 1) {
+                        alert('You must have at least one activity!');
+                        return;
+                    }
+                    tempActivities.splice(index, 1);
+                    renderActivityConfig();
+                });
+
+                item.appendChild(input);
+                item.appendChild(valueAddedContainer);
+                item.appendChild(deleteBtn);
+                list.appendChild(item);
+            });
+        }
+
+        function addNewActivity() {
+            const input = document.getElementById('newActivityInput');
+            const activityName = input.value.trim();
+
+            if (!activityName) {
+                alert('Please enter an activity name.');
+                return;
+            }
+
+            if (tempActivities.length >= 10) {
+                alert('Maximum 10 activities allowed.');
+                return;
+            }
+
+            // Generate a simple ID from the name
+            const id = activityName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+
+            tempActivities.push({
+                id: id,
+                label: activityName,
+                valueAdded: false // Default to non-value added
+            });
+
+            input.value = '';
+            renderActivityConfig();
+            input.focus();
+        }
+
+        function loadPreset(presetName) {
+            if (!activityPresets[presetName]) return;
+
+            tempActivities = JSON.parse(JSON.stringify(activityPresets[presetName]));
+            renderActivityConfig();
+        }
+
+        function saveActivities() {
+            if (tempActivities.length === 0) {
+                alert('You must have at least one activity before saving.');
+                return;
+            }
+
+            // Check if there's data and activities changed
+            if (state.events.length > 0 || state.notes.length > 0) {
+                if (!confirm('Changing activities will reset all tracking data. Continue?')) {
+                    return;
+                }
+                // Reset data
+                state.events = [];
+                state.notes = [];
+                state.elapsedSeconds = 0;
+                state.people.forEach(person => {
+                    person.currentActivity = null;
+                    person.activityStartTime = null;
+                });
+                updateTimerDisplay();
+                updateEventCount();
+                renderNotes();
+            }
+
+            activities = JSON.parse(JSON.stringify(tempActivities));
+            updateActivityCountBadge();
+            saveState(); // Save after changing activities
+            closeActivityModal();
+            renderPeople();
+        }
+
+        function updateActivityCountBadge() {
+            document.getElementById('activityCountBadge').textContent = activities.length;
+        }
+
+        // Initialize people
+        function initializePeople(count = 5) {
+            state.people = []; // Clear existing people
+            state.personCount = count;
+            for (let i = 1; i <= count; i++) {
+                state.people.push({
+                    id: i,
+                    name: `Associate ${i}`,
+                    description: '',
+                    currentActivity: null,
+                    activityStartTime: null,
+                    activityStartTimeEST: null
+                });
+            }
+        }
+
+        // Handle person count change
+        function handlePersonCountChange() {
+            const selector = document.getElementById('personCount');
+            const newCount = parseInt(selector.value);
+            
+            if (state.isRunning) {
+                // Don't allow changes while running
+                selector.value = state.personCount;
+                alert('Please stop the timer before changing the number of people to track.');
+                return;
+            }
+            
+            if (state.events.length > 0 || state.notes.length > 0) {
+                if (!confirm('Changing the number of people will reset all data. Continue?')) {
+                    selector.value = state.personCount;
+                    return;
+                }
+            }
+            
+            // Reset everything
+            state.events = [];
+            state.notes = [];
+            state.elapsedSeconds = 0;
+            
+            initializePeople(newCount);
+            updateTimerDisplay();
+            updateEventCount();
+            renderNotes();
+            renderPeople();
+            saveState(); // Save after changing person count
+        }
+
+        // Theme functions
+        function toggleTheme() {
+            state.isDarkTheme = !state.isDarkTheme;
+            document.body.classList.toggle('dark-theme', state.isDarkTheme);
+            
+            const themeToggle = document.getElementById('themeToggle');
+            themeToggle.textContent = state.isDarkTheme ? '☀️' : '🌙';
+            themeToggle.setAttribute('aria-label', state.isDarkTheme ? 'Switch to light mode' : 'Switch to dark mode');
+            
+            // Save preference to localStorage
+            localStorage.setItem('warehouseTrackerTheme', state.isDarkTheme ? 'dark' : 'light');
+            saveState(); // Save state when theme changes
+        }
+
+        function loadThemePreference() {
+            const savedTheme = localStorage.getItem('warehouseTrackerTheme');
+            if (savedTheme === 'dark') {
+                state.isDarkTheme = true;
+                document.body.classList.add('dark-theme');
+                const themeToggle = document.getElementById('themeToggle');
+                themeToggle.textContent = '☀️';
+                themeToggle.setAttribute('aria-label', 'Switch to light mode');
+            }
+        }
+
+        // Render people cards
+        function renderPeople() {
+            const grid = document.getElementById('peopleGrid');
+            grid.innerHTML = '';
+
+            state.people.forEach(person => {
+                const card = document.createElement('div');
+                card.className = `person-card ${person.currentActivity ? 'active' : ''}`;
+                card.setAttribute('role', 'region');
+                card.setAttribute('aria-label', `Tracking for ${person.name} (Associate)`);
+
+                const header = document.createElement('div');
+                header.className = 'person-header';
+
+                const name = document.createElement('div');
+                name.className = 'person-name';
+                name.textContent = person.name;
+
+                const currentActivity = document.createElement('div');
+                currentActivity.className = `current-activity`;
+                if (person.currentActivity) {
+                    const activity = activities.find(a => a.id === person.currentActivity);
+                    const activityIndex = activities.findIndex(a => a.id === person.currentActivity);
+                    const colors = getActivityColor(person.currentActivity, activityIndex);
+                    currentActivity.textContent = activity ? activity.label : 'Unknown';
+                    currentActivity.style.cssText = `
+                        background: ${colors.bg} !important;
+                        color: ${colors.text} !important;
+                    `;
+                    currentActivity.classList.add('active-state');
+                } else {
+                    currentActivity.textContent = 'No Activity';
+                }
+                currentActivity.setAttribute('aria-live', 'polite');
+                currentActivity.setAttribute('role', 'status');
+
+                header.appendChild(name);
+                header.appendChild(currentActivity);
+
+                // Add description input
+                const descInput = document.createElement('input');
+                descInput.type = 'text';
+                descInput.className = 'person-description';
+                descInput.value = person.description;
+                descInput.placeholder = 'e.g., "John - Bay 3" or "Sarah - Forklift"';
+                descInput.setAttribute('aria-label', `Description for ${person.name} (Associate)`);
+                descInput.maxLength = 100;
+                descInput.addEventListener('input', (e) => {
+                    person.description = e.target.value;
+                    saveState(); // Save when description changes
+                });
+
+                const buttonContainer = document.createElement('div');
+                buttonContainer.className = 'activity-buttons';
+                buttonContainer.setAttribute('role', 'group');
+                buttonContainer.setAttribute('aria-label', `Activity buttons for ${person.name} (Associate)`);
+
+                activities.forEach((activity, index) => {
+                    const btn = document.createElement('button');
+                    btn.className = `activity-btn ${person.currentActivity === activity.id ? 'active' : ''}`;
+                    btn.textContent = activity.label;
+                    btn.disabled = !state.isRunning;
+                    btn.setAttribute('aria-pressed', person.currentActivity === activity.id);
+                    btn.setAttribute('aria-label', `Set ${person.name} (Associate) activity to ${activity.label}`);
+                    
+                    // Apply color when active with !important to override hover
+                    if (person.currentActivity === activity.id) {
+                        const colors = getActivityColor(activity.id, index);
+                        btn.style.cssText = `
+                            background: ${colors.bg} !important;
+                            border-color: ${colors.border} !important;
+                            color: ${colors.text} !important;
+                        `;
+                    }
+                    
+                    btn.addEventListener('click', () => handleActivityClick(person.id, activity.id));
+                    buttonContainer.appendChild(btn);
+                });
+
+                card.appendChild(header);
+                card.appendChild(descInput);
+                card.appendChild(buttonContainer);
+                grid.appendChild(card);
+            });
+        }
+
+        // Handle activity button click
+        function handleActivityClick(personId, activityId) {
+            if (!state.isRunning) return;
+
+            const person = state.people.find(p => p.id === personId);
+            const timestamp = getElapsedTime();
+            const estTime = getESTTime();
+
+            // If switching from an activity, record the end event
+            if (person.currentActivity) {
+                state.events.push({
+                    personId,
+                    personName: person.name,
+                    activity: person.currentActivity,
+                    startTime: person.activityStartTime,
+                    endTime: timestamp,
+                    duration: timestamp - person.activityStartTime,
+                    startTimeEST: person.activityStartTimeEST,
+                    endTimeEST: estTime
+                });
+            }
+
+            // Set new activity
+            person.currentActivity = activityId;
+            person.activityStartTime = timestamp;
+            person.activityStartTimeEST = estTime;
+
+            updateEventCount();
+            saveState(); // Save after activity change
+            renderPeople();
+        }
+
+        // Timer functions
+        function startTimer() {
+            if (state.isRunning) return;
+
+            if (activities.length === 0) {
+                alert('Please configure at least one activity before starting.');
+                return;
+            }
+
+            state.isRunning = true;
+            state.startTime = Date.now() - (state.elapsedSeconds * 1000);
+            
+            state.timerInterval = setInterval(() => {
+                state.elapsedSeconds = Math.floor((Date.now() - state.startTime) / 1000);
+                updateTimerDisplay();
+                saveState(); // Save state periodically while running
+            }, 1000);
+
+            document.getElementById('startBtn').disabled = true;
+            document.getElementById('stopBtn').disabled = false;
+            document.getElementById('resetBtn').disabled = true;
+            document.getElementById('addNoteBtn').disabled = false;
+            document.getElementById('personCount').disabled = true;
+            document.getElementById('configureActivitiesBtn').disabled = true;
+            saveState(); // Save when starting
+            renderPeople();
+        }
+
+        function stopTimer() {
+            if (!state.isRunning) return;
+
+            state.isRunning = false;
+            clearInterval(state.timerInterval);
+
+            // Record end time for all active activities
+            const timestamp = getElapsedTime();
+            const estTime = getESTTime();
+            state.people.forEach(person => {
+                if (person.currentActivity) {
+                    state.events.push({
+                        personId: person.id,
+                        personName: person.name,
+                        activity: person.currentActivity,
+                        startTime: person.activityStartTime,
+                        endTime: timestamp,
+                        duration: timestamp - person.activityStartTime,
+                        startTimeEST: person.activityStartTimeEST,
+                        endTimeEST: estTime
+                    });
+                    person.currentActivity = null;
+                    person.activityStartTime = null;
+                    person.activityStartTimeEST = null;
+                }
+            });
+
+            document.getElementById('startBtn').disabled = false;
+            document.getElementById('stopBtn').disabled = true;
+            document.getElementById('resetBtn').disabled = false; // Enable reset only after stopping
+            document.getElementById('addNoteBtn').disabled = true;
+            document.getElementById('personCount').disabled = false;
+            document.getElementById('configureActivitiesBtn').disabled = false;
+            updateEventCount();
+            saveState(); // Save when stopping
+            renderPeople();
+        }
+
+        function resetTimer() {
+            const confirmMessage = `⚠️ WARNING: Reset will permanently delete all tracking data!\n\n` +
+                `This will erase:\n` +
+                `- All activity events (${state.events.length} events)\n` +
+                `- All timestamped notes (${state.notes.length} notes)\n` +
+                `- Timer data (${formatTime(state.elapsedSeconds)})\n\n` +
+                `This action CANNOT be undone.\n\nAre you sure you want to continue?`;
+            
+            if (confirm(confirmMessage)) {
+                stopTimer();
+                state.elapsedSeconds = 0;
+                state.startTime = null;
+                state.events = [];
+                state.people.forEach(person => {
+                    person.currentActivity = null;
+                    person.activityStartTime = null;
+                    person.description = ''; // Also clear descriptions
+                });
+                document.getElementById('noteInput').value = '';
+                document.getElementById('personCount').disabled = false;
+                document.getElementById('configureActivitiesBtn').disabled = false;
+                document.getElementById('resetBtn').disabled = true; // Disable reset again after clearing
+                state.notes = [];
+                updateTimerDisplay();
+                updateEventCount();
+                renderNotes();
+                renderPeople();
+                clearSavedState(); // Clear localStorage on reset
+            }
+        }
+
+        // Notes functions
+        function addNote() {
+            const input = document.getElementById('noteInput');
+            const noteText = input.value.trim();
+            
+            if (!noteText) {
+                alert('Please enter a note before adding.');
+                return;
+            }
+
+            if (!state.isRunning) {
+                alert('Please start the timer before adding notes.');
+                return;
+            }
+
+            const timestamp = getElapsedTime();
+            const estTime = getESTTime();
+            state.notes.push({
+                timestamp,
+                estTime,
+                text: noteText,
+                id: Date.now()
+            });
+
+            input.value = '';
+            renderNotes();
+            saveState(); // Save after adding note
+            input.focus();
+        }
+
+        function deleteNote(noteId) {
+            state.notes = state.notes.filter(note => note.id !== noteId);
+            renderNotes();
+            saveState(); // Save after deleting note
+        }
+
+        function renderNotes() {
+            const notesLog = document.getElementById('notesLog');
+            notesLog.innerHTML = '';
+
+            state.notes.forEach(note => {
+                const noteItem = document.createElement('div');
+                noteItem.className = 'note-item';
+
+                const timestampContainer = document.createElement('div');
+                timestampContainer.style.display = 'flex';
+                timestampContainer.style.flexDirection = 'column';
+                timestampContainer.style.minWidth = '140px';
+
+                const elapsedTime = document.createElement('span');
+                elapsedTime.className = 'note-timestamp';
+                elapsedTime.textContent = formatTime(note.timestamp);
+
+                const estTimeSpan = document.createElement('span');
+                estTimeSpan.style.fontSize = '11px';
+                estTimeSpan.style.color = 'var(--text-muted)';
+                estTimeSpan.style.marginTop = '2px';
+                estTimeSpan.textContent = note.estTime ? formatESTTime(new Date(note.estTime)) + ' EST' : '';
+
+                timestampContainer.appendChild(elapsedTime);
+                timestampContainer.appendChild(estTimeSpan);
+
+                const text = document.createElement('span');
+                text.className = 'note-text';
+                text.textContent = note.text;
+
+                const deleteBtn = document.createElement('button');
+                deleteBtn.className = 'note-delete';
+                deleteBtn.textContent = '×';
+                deleteBtn.setAttribute('aria-label', 'Delete note');
+                deleteBtn.addEventListener('click', () => deleteNote(note.id));
+
+                noteItem.appendChild(timestampContainer);
+                noteItem.appendChild(text);
+                noteItem.appendChild(deleteBtn);
+                notesLog.appendChild(noteItem);
+            });
+        }
+
+        function formatTime(seconds) {
+            const hours = Math.floor(seconds / 3600);
+            const minutes = Math.floor((seconds % 3600) / 60);
+            const secs = seconds % 60;
+            return `${pad(hours)}:${pad(minutes)}:${pad(secs)}`;
+        }
+
+        function updateTimerDisplay() {
+            const hours = Math.floor(state.elapsedSeconds / 3600);
+            const minutes = Math.floor((state.elapsedSeconds % 3600) / 60);
+            const seconds = state.elapsedSeconds % 60;
+            
+            const display = `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
+            document.getElementById('timer').textContent = display;
+        }
+
+        function pad(num) {
+            return num.toString().padStart(2, '0');
+        }
+
+        function getElapsedTime() {
+            return state.elapsedSeconds;
+        }
+
+        function updateEventCount() {
+            document.getElementById('eventCount').textContent = state.events.length;
+        }
+
+        // Analytics Functions
+        let chartInstances = [];
+
+        // Register ChartDataLabels plugin globally when script loads
+        document.addEventListener('DOMContentLoaded', function() {
+            if (typeof ChartDataLabels !== 'undefined' && typeof Chart !== 'undefined') {
+                Chart.register(ChartDataLabels);
+            }
+        });
+
+        // Configure Chart.js defaults to use theme colors
+        function updateChartDefaults() {
+            // Detect if dark theme is active
+            const isDarkTheme = document.body.classList.contains('dark-theme');
+            
+            // Use explicit colors based on theme
+            const textColor = isDarkTheme ? '#f1f5f9' : '#1f2937';
+            const gridColor = isDarkTheme ? '#475569' : '#e5e7eb';
+            const cardBg = isDarkTheme ? '#334155' : '#f9fafb';
+            
+            Chart.defaults.color = textColor;
+            Chart.defaults.borderColor = gridColor;
+            Chart.defaults.plugins.legend.labels.color = textColor;
+            
+            // Configure tooltip colors for theme compatibility
+            Chart.defaults.plugins.tooltip.backgroundColor = cardBg;
+            Chart.defaults.plugins.tooltip.titleColor = textColor;
+            Chart.defaults.plugins.tooltip.bodyColor = textColor;
+            Chart.defaults.plugins.tooltip.borderColor = gridColor;
+            Chart.defaults.plugins.tooltip.borderWidth = 2;
+            
+            // Register and configure ChartDataLabels plugin
+            if (typeof ChartDataLabels !== 'undefined') {
+                try {
+                    // Unregister first if already registered to avoid issues
+                    if (Chart.registry.plugins.get('datalabels')) {
+                        Chart.unregister(ChartDataLabels);
+                    }
+                    // Register the plugin
+                    Chart.register(ChartDataLabels);
+                    console.log('ChartDataLabels registered successfully');
+                } catch (e) {
+                    console.error('Error registering ChartDataLabels:', e);
+                }
+            } else {
+                console.warn('ChartDataLabels plugin not loaded');
+            }
+            
+            // Enable datalabels by default
+            Chart.defaults.set('plugins.datalabels', {
+                display: true
+            });
+        }
+
+        function openAnalytics() {
+            if (state.events.length === 0) {
+                alert('No data to analyze yet. Start tracking some activities first!');
+                return;
+            }
+
+            // Show modal first, then generate charts to ensure correct theme colors are read
+            document.getElementById('analyticsModal').classList.add('active');
+            
+            // Small delay to ensure DOM is ready and CSS variables are applied
+            setTimeout(() => {
+                generateCharts();
+            }, 50);
+        }
+
+        function closeAnalytics() {
+            // Destroy existing chart instances first
+            chartInstances.forEach(chart => {
+                if (chart && typeof chart.destroy === 'function') {
+                    chart.destroy();
+                }
+            });
+            chartInstances = [];
+            
+            // Then close modal
+            document.getElementById('analyticsModal').classList.remove('active');
+        }
+
+        function generateCharts() {
+            const container = document.getElementById('chartsContainer');
+            container.innerHTML = '';
+
+            // Update Chart.js defaults to match current theme
+            updateChartDefaults();
+
+            // Overall Statistics
+            createOverallStats(container);
+
+            // Value Added Analysis
+            createValueAddedChart(container);
+
+            // Chart 1: Overall Activity Distribution (Bar Chart)
+            createActivityDistributionChart(container);
+
+            // Per-Associate Statistics
+            createPersonStats(container);
+
+            // Chart 2: Activity Breakdown by Associate (Stacked Bar)
+            createActivityByPersonChart(container);
+        }
+
+        function createOverallStats(container) {
+            const section = document.createElement('div');
+            const title = document.createElement('h3');
+            title.className = 'section-title';
+            title.textContent = '📊 Overall Statistics';
+            section.appendChild(title);
+
+            const statsGrid = document.createElement('div');
+            statsGrid.className = 'stats-grid';
+
+            // Calculate overall stats
+            const totalTime = state.events.reduce((sum, e) => sum + e.duration, 0);
+            const totalEvents = state.events.length;
+            const avgEventDuration = totalEvents > 0 ? totalTime / totalEvents : 0;
+
+            // Most common activity
+            const activityCounts = {};
+            activities.forEach(a => activityCounts[a.id] = 0);
+            state.events.forEach(e => {
+                if (activityCounts[e.activity] !== undefined) {
+                    activityCounts[e.activity]++;
+                }
+            });
+            const mostCommonActivityId = Object.keys(activityCounts).reduce((a, b) => 
+                activityCounts[a] > activityCounts[b] ? a : b
+            );
+            const mostCommonActivity = activities.find(a => a.id === mostCommonActivityId);
+
+            // Stats cards
+            const stats = [
+                { label: 'Total Tracking Time', value: formatTime(totalTime), sublabel: `${(totalTime / 60).toFixed(1)} minutes` },
+                { label: 'Total Events', value: totalEvents, sublabel: 'activity switches' },
+                { label: 'Avg Event Duration', value: formatTime(Math.floor(avgEventDuration)), sublabel: `${(avgEventDuration / 60).toFixed(1)} minutes` },
+                { label: 'Most Common Activity', value: mostCommonActivity ? mostCommonActivity.label.substring(0, 20) : 'N/A', sublabel: `${activityCounts[mostCommonActivityId] || 0} times` }
+            ];
+
+            stats.forEach(stat => {
+                const card = document.createElement('div');
+                card.className = 'stat-card';
+                card.innerHTML = `
+                    <h4>${stat.label}</h4>
+                    <div class="stat-value">${stat.value}</div>
+                    <div class="stat-label">${stat.sublabel}</div>
+                `;
+                statsGrid.appendChild(card);
+            });
+
+            section.appendChild(statsGrid);
+            container.appendChild(section);
+        }
+
+        function createValueAddedChart(container) {
+            const card = createChartCard('💎 Value Added vs Non-Value Added Time', container);
+            const canvas = card.querySelector('canvas');
+            const ctx = canvas.getContext('2d');
+
+            // Calculate value-added vs non-value-added time
+            let valueAddedTime = 0;
+            let nonValueAddedTime = 0;
+
+            state.events.forEach(event => {
+                const activity = activities.find(a => a.id === event.activity);
+                if (activity) {
+                    if (activity.valueAdded) {
+                        valueAddedTime += event.duration;
+                    } else {
+                        nonValueAddedTime += event.duration;
+                    }
+                }
+            });
+
+            const totalTime = valueAddedTime + nonValueAddedTime;
+            const valueAddedMinutes = (valueAddedTime / 60).toFixed(1);
+            const nonValueAddedMinutes = (nonValueAddedTime / 60).toFixed(1);
+            const valueAddedPercent = totalTime > 0 ? ((valueAddedTime / totalTime) * 100).toFixed(1) : 0;
+            const nonValueAddedPercent = totalTime > 0 ? ((nonValueAddedTime / totalTime) * 100).toFixed(1) : 0;
+
+            // Get theme colors
+            const isDarkTheme = document.body.classList.contains('dark-theme');
+            const textColor = isDarkTheme ? '#f1f5f9' : '#1f2937';
+
+            const chart = new Chart(ctx, {
+                type: 'pie',
+                data: {
+                    labels: ['Value Added', 'Non-Value Added'],
+                    datasets: [{
+                        data: [valueAddedMinutes, nonValueAddedMinutes],
+                        backgroundColor: [
+                            '#10b981', // Green for value added
+                            '#ef4444'  // Red for non-value added
+                        ],
+                        borderWidth: 2,
+                        borderColor: '#ffffff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                color: textColor,
+                                padding: 15,
+                                font: { size: 14, weight: 'bold' },
+                                boxWidth: 20,
+                                boxHeight: 20
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const label = context.label || '';
+                                    const value = context.parsed;
+                                    const percentage = context.dataIndex === 0 ? valueAddedPercent : nonValueAddedPercent;
+                                    return `${label}: ${value} min (${percentage}%)`;
+                                }
+                            }
+                        },
+                        datalabels: {
+                            color: '#ffffff',
+                            font: {
+                                weight: 'bold',
+                                size: 16
+                            },
+                            formatter: function(value, context) {
+                                const percentage = context.dataIndex === 0 ? valueAddedPercent : nonValueAddedPercent;
+                                return `${value}m\n${percentage}%`;
+                            },
+                            textAlign: 'center',
+                            anchor: 'center',
+                            textStrokeColor: 'rgba(0, 0, 0, 0.5)',
+                            textStrokeWidth: 2
+                        }
+                    }
+                }
+            });
+
+            chartInstances.push(chart);
+        }
+
+        function createPersonStats(container) {
+            const section = document.createElement('div');
+            const title = document.createElement('h3');
+            title.className = 'section-title';
+            title.textContent = '👥 Per-Associate Statistics';
+            section.appendChild(title);
+
+            const statsGrid = document.createElement('div');
+            statsGrid.className = 'stats-grid';
+
+            state.people.forEach(person => {
+                const personEvents = state.events.filter(e => e.personId === person.id);
+                const totalTime = personEvents.reduce((sum, e) => sum + e.duration, 0);
+                const eventCount = personEvents.length;
+
+                // Find most common activity for this person
+                const activityTimes = {};
+                personEvents.forEach(e => {
+                    if (!activityTimes[e.activity]) {
+                        activityTimes[e.activity] = 0;
+                    }
+                    activityTimes[e.activity] += e.duration;
+                });
+
+                let topActivity = 'None';
+                let topActivityTime = 0;
+                Object.keys(activityTimes).forEach(actId => {
+                    if (activityTimes[actId] > topActivityTime) {
+                        topActivityTime = activityTimes[actId];
+                        const act = activities.find(a => a.id === actId);
+                        topActivity = act ? act.label : 'Unknown';
+                    }
+                });
+
+                const personLabel = person.description.trim() 
+                    ? `${person.name} (${person.description})`
+                    : person.name;
+
+                const card = document.createElement('div');
+                card.className = 'stat-card';
+                card.innerHTML = `
+                    <h4>${personLabel}</h4>
+                    <div class="stat-value">${formatTime(totalTime)}</div>
+                    <div class="stat-label">${eventCount} events • Top: ${topActivity.substring(0, 25)}</div>
+                `;
+                statsGrid.appendChild(card);
+            });
+
+            section.appendChild(statsGrid);
+            container.appendChild(section);
+        }
+
+        function createActivityDistributionChart(container) {
+            const card = createChartCard('📊 Overall Activity Distribution', container);
+            const chartContainer = card.querySelector('.chart-container');
+            chartContainer.classList.add('horizontal');
+            const canvas = chartContainer.querySelector('canvas');
+            const ctx = canvas.getContext('2d');
+
+            // Calculate total time per activity
+            const activityTimes = {};
+            let totalTime = 0;
+            activities.forEach(activity => {
+                activityTimes[activity.id] = 0;
+            });
+
+            state.events.forEach(event => {
+                if (activityTimes[event.activity] !== undefined) {
+                    activityTimes[event.activity] += event.duration;
+                    totalTime += event.duration;
+                }
+            });
+
+            const datasets = [];
+            activities.forEach((activity, index) => {
+                const time = activityTimes[activity.id] || 0;
+                if (time > 0) {
+                    const minutes = (time / 60).toFixed(1);
+                    const percentage = totalTime > 0 ? ((time / totalTime) * 100).toFixed(1) : 0;
+                    const color = getActivityColor(activity.id, index);
+                    
+                    datasets.push({
+                        label: activity.label,
+                        data: [minutes],
+                        backgroundColor: color.bg,
+                        borderWidth: 0,
+                        percentage: percentage
+                    });
+                }
+            });
+
+            // Get theme colors based on dark mode state
+            const isDarkTheme = document.body.classList.contains('dark-theme');
+            const textColor = isDarkTheme ? '#f1f5f9' : '#1f2937';
+
+            const chart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['Total Time'],
+                    datasets: datasets
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                            labels: {
+                                color: textColor,
+                                padding: 8,
+                                font: { size: 11 },
+                                boxWidth: 15,
+                                boxHeight: 15
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const percentage = context.dataset.percentage;
+                                    return `${context.dataset.label}: ${context.parsed.x} min (${percentage}%)`;
+                                }
+                            }
+                        },
+                        datalabels: {
+                            color: '#ffffff',
+                            font: {
+                                weight: 'bold',
+                                size: 13
+                            },
+                            formatter: function(value, context) {
+                                const percentage = context.dataset.percentage;
+                                // Show all segments
+                                return `${value}m\n${percentage}%`;
+                            },
+                            align: 'center',
+                            anchor: 'center',
+                            textStrokeColor: 'rgba(0, 0, 0, 0.5)',
+                            textStrokeWidth: 2
+                        }
+                    },
+                    scales: {
+                        x: {
+                            stacked: true,
+                            display: false
+                        },
+                        y: {
+                            stacked: true,
+                            display: false
+                        }
+                    }
+                }
+            });
+
+            chartInstances.push(chart);
+        }
+
+
+
+        function createActivityByPersonChart(container) {
+            const card = createChartCard('👥 Activity Breakdown by Associate', container);
+            const canvas = card.querySelector('canvas');
+            const ctx = canvas.getContext('2d');
+
+            const personLabels = state.people.map(p => 
+                p.description.trim() ? `${p.name} (${p.description})` : p.name
+            );
+
+            // Calculate person totals for percentages
+            const personTotals = state.people.map(person => {
+                const personEvents = state.events.filter(e => e.personId === person.id);
+                return personEvents.reduce((sum, e) => sum + e.duration, 0);
+            });
+
+            const datasets = [];
+            activities.forEach((activity, index) => {
+                const data = state.people.map(person => {
+                    const personEvents = state.events.filter(e => 
+                        e.personId === person.id && e.activity === activity.id
+                    );
+                    const totalTime = personEvents.reduce((sum, e) => sum + e.duration, 0);
+                    return (totalTime / 60).toFixed(1);
+                });
+
+                // Only include if there's data
+                if (data.some(d => d > 0)) {
+                    const color = getActivityColor(activity.id, index);
+                    datasets.push({
+                        label: activity.label,
+                        data: data,
+                        backgroundColor: color.bg,
+                        borderWidth: 1,
+                        borderColor: '#ffffff'
+                    });
+                }
+            });
+
+            // Get theme colors based on dark mode state
+            const isDarkTheme = document.body.classList.contains('dark-theme');
+            const textColor = isDarkTheme ? '#f1f5f9' : '#1f2937';
+            const gridColor = isDarkTheme ? '#475569' : '#e5e7eb';
+
+            const chart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: personLabels,
+                    datasets: datasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                color: textColor,
+                                padding: 10,
+                                font: { size: 11 }
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const personIndex = context.dataIndex;
+                                    const personTotal = personTotals[personIndex] / 60;
+                                    const percentage = personTotal > 0 ? ((context.parsed.y / personTotal) * 100).toFixed(1) : 0;
+                                    return `${context.dataset.label}: ${context.parsed.y} min (${percentage}%)`;
+                                }
+                            }
+                        },
+                        datalabels: {
+                            color: '#ffffff',
+                            font: {
+                                weight: 'bold',
+                                size: 13
+                            },
+                            formatter: function(value, context) {
+                                const personIndex = context.dataIndex;
+                                const personTotal = personTotals[personIndex] / 60;
+                                const percentage = personTotal > 0 ? ((value / personTotal) * 100).toFixed(1) : 0;
+                                // Show all segments
+                                return `${value}m\n${percentage}%`;
+                            },
+                            align: 'center',
+                            anchor: 'center',
+                            textStrokeColor: 'rgba(0, 0, 0, 0.5)',
+                            textStrokeWidth: 2
+                        }
+                    },
+                    scales: {
+                        x: {
+                            stacked: true,
+                            ticks: {
+                                color: textColor,
+                                font: { size: 12 }
+                            },
+                            grid: { display: false }
+                        },
+                        y: {
+                            stacked: true,
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'Time (minutes)',
+                                color: textColor,
+                                font: { size: 14, weight: 'bold' }
+                            },
+                            ticks: {
+                                color: textColor,
+                                font: { size: 12 }
+                            },
+                            grid: {
+                                color: gridColor
+                            }
+                        }
+                    }
+                }
+            });
+
+            chartInstances.push(chart);
+        }
+
+
+
+        function createChartCard(title, container) {
+            const card = document.createElement('div');
+            card.className = 'chart-card';
+
+            const heading = document.createElement('h3');
+            heading.textContent = title;
+
+            const chartContainer = document.createElement('div');
+            chartContainer.className = 'chart-container';
+
+            const canvas = document.createElement('canvas');
+            chartContainer.appendChild(canvas);
+
+            card.appendChild(heading);
+            card.appendChild(chartContainer);
+            container.appendChild(card);
+
+            return card;
+        }
+
+        async function downloadChartsAsImage() {
+            const downloadBtn = document.getElementById('downloadChartsBtn');
+            
+            try {
+                // Disable button and show loading
+                downloadBtn.disabled = true;
+                downloadBtn.textContent = '⏳ Preparing image...';
+                
+                // Wait to ensure all charts are fully rendered
+                await new Promise(resolve => setTimeout(resolve, 300));
+                
+                const analyticsBody = document.getElementById('analyticsBody');
+                const bgColor = getComputedStyle(document.documentElement).getPropertyValue('--container-bg');
+                const textColor = getComputedStyle(document.documentElement).getPropertyValue('--text-primary');
+                
+                // Create a composite canvas with higher resolution
+                const compositeCanvas = document.createElement('canvas');
+                const padding = 60;
+                const maxWidth = 2400; // Doubled for higher quality
+                
+                // Get all chart canvases and stat cards
+                const sections = analyticsBody.querySelectorAll('.section-title, .stats-grid, .chart-card');
+                
+                // Calculate total height needed
+                let totalHeight = padding * 2;
+                const sectionHeights = [];
+                
+                sections.forEach(section => {
+                    const rect = section.getBoundingClientRect();
+                    sectionHeights.push(rect.height);
+                    totalHeight += rect.height + 20; // Add spacing
+                });
+                
+                compositeCanvas.width = maxWidth;
+                compositeCanvas.height = totalHeight;
+                
+                const ctx = compositeCanvas.getContext('2d', { alpha: false });
+                
+                // Fill background with solid color (no transparency)
+                ctx.fillStyle = bgColor;
+                ctx.fillRect(0, 0, compositeCanvas.width, compositeCanvas.height);
+                
+                // Enable high-quality rendering
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = 'high';
+                
+                let currentY = padding;
+                
+                // Draw each section
+                for (let i = 0; i < sections.length; i++) {
+                    const section = sections[i];
+                    
+                    if (section.classList.contains('section-title')) {
+                        // Draw section title with larger font
+                        ctx.fillStyle = textColor;
+                        ctx.font = 'bold 32px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+                        ctx.fillText(section.textContent, padding, currentY + 35);
+                        currentY += 60;
+                        
+                    } else if (section.classList.contains('stats-grid')) {
+                        // Capture stats grid as HTML with high quality
+                        const statsCanvas = await html2canvas(section, {
+                            backgroundColor: 'transparent',
+                            scale: 4, // Higher scale for better quality
+                            logging: false,
+                            useCORS: true,
+                            allowTaint: true
+                        });
+                        const scaledHeight = (statsCanvas.height / 4) * 2; // Maintain aspect ratio
+                        ctx.drawImage(statsCanvas, padding, currentY, maxWidth - padding * 2, scaledHeight);
+                        currentY += scaledHeight + 30;
+                        
+                    } else if (section.classList.contains('chart-card')) {
+                        // Get the canvas from this chart card
+                        const chartCanvas = section.querySelector('canvas');
+                        const chartTitle = section.querySelector('h3');
+                        
+                        if (chartTitle) {
+                            ctx.fillStyle = textColor;
+                            ctx.font = 'bold 28px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'; // Larger font
+                            ctx.textAlign = 'center';
+                            ctx.fillText(chartTitle.textContent, maxWidth / 2, currentY + 30);
+                            ctx.textAlign = 'left';
+                            currentY += 60;
+                        }
+                        
+                        if (chartCanvas) {
+                            // Draw the chart canvas at 2x resolution for crisp quality
+                            const chartWidth = maxWidth - padding * 2;
+                            const chartHeight = chartCanvas.height * (chartWidth / chartCanvas.width);
+                            ctx.imageSmoothingEnabled = true;
+                            ctx.imageSmoothingQuality = 'high';
+                            ctx.drawImage(chartCanvas, padding, currentY, chartWidth, chartHeight);
+                            currentY += chartHeight + 40;
+                        }
+                    }
+                }
+                
+                // Download the composite image
+                compositeCanvas.toBlob(function(blob) {
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement('a');
+                    const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, -5);
+                    link.download = `warehouse-analytics-${timestamp}.png`;
+                    link.href = url;
+                    link.click();
+                    URL.revokeObjectURL(url);
+                    
+                    // Re-enable button
+                    downloadBtn.disabled = false;
+                    downloadBtn.textContent = '💾 Download Charts as Image';
+                    
+                    alert('High-resolution charts downloaded successfully! (2400px width with all labels and data)');
+                }, 'image/png', 1.0);
+
+            } catch (error) {
+                console.error('Error generating image:', error);
+                downloadBtn.disabled = false;
+                downloadBtn.textContent = '💾 Download Charts as Image';
+                alert('Error downloading charts. Please try again.');
+            }
+        }
+
+        // Export to CSV
+        function exportToCSV() {
+            if (state.events.length === 0 && state.notes.length === 0) {
+                alert('No data to export. Start tracking some activities first!');
+                return;
+            }
+
+            let csv = '';
+
+            // Session Summary
+            const exportTime = getESTTime();
+            csv += '=== SESSION SUMMARY ===\n';
+            csv += `Total Session Duration,${formatTime(state.elapsedSeconds)}\n`;
+            csv += `Total Session Duration (seconds),${state.elapsedSeconds}\n`;
+            csv += `Total Activity Events,${state.events.length}\n`;
+            csv += `Total Notes,${state.notes.length}\n`;
+            csv += `Export Date/Time (EST),${formatESTDateTime(exportTime)}\n`;
+            csv += '\n';
+            csv += 'Associate Descriptions:\n';
+            state.people.forEach(person => {
+                if (person.description.trim()) {
+                    csv += `${person.name},"${person.description.replace(/"/g, '""')}"\n`;
+                }
+            });
+            csv += '\n\n';
+
+            // Timestamped Notes
+            if (state.notes.length > 0) {
+                csv += '=== TIMESTAMPED NOTES ===\n';
+                csv += 'Elapsed Time,Time (seconds),EST Time,Note\n';
+                state.notes.forEach(note => {
+                    const estTimeStr = note.estTime ? formatESTDateTime(new Date(note.estTime)) : 'N/A';
+                    csv += `"${formatTime(note.timestamp)}",${note.timestamp},"${estTimeStr}","${note.text.replace(/"/g, '""')}"\n`;
+                });
+                csv += '\n\n';
+            }
+
+            // Per-Associate Data Breakdown
+            state.people.forEach(person => {
+                const personHeader = person.description.trim() 
+                    ? `${person.name.toUpperCase()} (${person.description})`
+                    : person.name.toUpperCase();
+                csv += `=== ${personHeader} - DETAILED EVENTS ===\n`;
+                csv += 'Activity,Start Time,Start (sec),Start EST,End Time,End (sec),End EST,Duration (sec),Duration (min)\n';
+                
+                const personEvents = state.events.filter(e => e.personId === person.id);
+                personEvents.forEach(event => {
+                    const activityLabel = activities.find(a => a.id === event.activity)?.label.replace(/[📦🚜🚫⏸️❓]/g, '').trim() || 'Unknown';
+                    const durationMin = (event.duration / 60).toFixed(2);
+                    const startEST = event.startTimeEST ? formatESTDateTime(new Date(event.startTimeEST)) : 'N/A';
+                    const endEST = event.endTimeEST ? formatESTDateTime(new Date(event.endTimeEST)) : 'N/A';
+                    csv += `"${activityLabel}","${formatTime(event.startTime)}",${event.startTime},"${startEST}","${formatTime(event.endTime)}",${event.endTime},"${endEST}",${event.duration},${durationMin}\n`;
+                });
+                
+                // Per-person summary
+                csv += '\n';
+                csv += `${person.name} - ACTIVITY SUMMARY\n`;
+                csv += 'Activity,Total Time (sec),Total Time (min),Percentage of Associate Time\n';
+                
+                const totalPersonTime = personEvents.reduce((sum, e) => sum + e.duration, 0);
+                
+                activities.forEach(activity => {
+                    const activityEvents = personEvents.filter(e => e.activity === activity.id);
+                    const activityTime = activityEvents.reduce((sum, e) => sum + e.duration, 0);
+                    const percentage = totalPersonTime > 0 ? ((activityTime / totalPersonTime) * 100).toFixed(2) : 0;
+                    const activityLabel = activity.label?.replace(/[📦🚜🚫⏸️❓]/g, '').trim() || 'Unknown';
+                    const activityMin = (activityTime / 60).toFixed(2);
+                    
+                    if (activityTime > 0) {
+                        csv += `"${activityLabel}",${activityTime},${activityMin},${percentage}%\n`;
+                    }
+                });
+                
+                csv += `Total Tracked Time,${totalPersonTime},${(totalPersonTime / 60).toFixed(2)},100%\n`;
+                csv += '\n\n';
+            });
+
+            // Master event log (all events chronologically)
+            csv += '=== MASTER EVENT LOG (ALL PEOPLE) ===\n';
+            csv += 'Associate ID,Associate Name,Activity,Start Time,Start (sec),Start EST,End Time,End (sec),End EST,Duration (sec),Duration (min)\n';
+            
+            // Sort events by start time
+            const sortedEvents = [...state.events].sort((a, b) => a.startTime - b.startTime);
+            
+            sortedEvents.forEach(event => {
+                const activityLabel = activities.find(a => a.id === event.activity)?.label.replace(/[📦🚜🚫⏸️❓]/g, '').trim() || 'Unknown';
+                const durationMin = (event.duration / 60).toFixed(2);
+                const startEST = event.startTimeEST ? formatESTDateTime(new Date(event.startTimeEST)) : 'N/A';
+                const endEST = event.endTimeEST ? formatESTDateTime(new Date(event.endTimeEST)) : 'N/A';
+                csv += `${event.personId},"${event.personName}","${activityLabel}","${formatTime(event.startTime)}",${event.startTime},"${startEST}","${formatTime(event.endTime)}",${event.endTime},"${endEST}",${event.duration},${durationMin}\n`;
+            });
+            csv += '\n\n';
+
+            // Overall activity summary
+            csv += '=== OVERALL ACTIVITY SUMMARY (ALL PEOPLE) ===\n';
+            csv += 'Activity,Total Time (sec),Total Time (min),Number of Events\n';
+            
+            activities.forEach(activity => {
+                const activityEvents = state.events.filter(e => e.activity === activity.id);
+                const activityTime = activityEvents.reduce((sum, e) => sum + e.duration, 0);
+                const activityLabel = activity.label.replace(/[📦🚜🚫⏸️❓]/g, '').trim();
+                const activityMin = (activityTime / 60).toFixed(2);
+                
+                if (activityTime > 0) {
+                    csv += `"${activityLabel}",${activityTime},${activityMin},${activityEvents.length}\n`;
+                }
+            });
+
+            // Create download
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, -5);
+            const filename = `warehouse-activity-${timestamp}.csv`;
+            
+            link.href = URL.createObjectURL(blob);
+            link.download = filename;
+            link.style.display = 'none';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+            alert(`Data exported successfully to ${filename}!`);
+        }
+
+        // Event listeners
+        document.getElementById('startBtn').addEventListener('click', startTimer);
+        document.getElementById('stopBtn').addEventListener('click', stopTimer);
+        document.getElementById('resetBtn').addEventListener('click', resetTimer);
+        document.getElementById('exportBtn').addEventListener('click', exportToCSV);
+        document.getElementById('analyzeBtn').addEventListener('click', openAnalytics);
+        document.getElementById('analyticsCloseBtn').addEventListener('click', closeAnalytics);
+        document.getElementById('downloadChartsBtn').addEventListener('click', downloadChartsAsImage);
+        document.getElementById('addNoteBtn').addEventListener('click', addNote);
+        document.getElementById('themeToggle').addEventListener('click', toggleTheme);
+        document.getElementById('personCount').addEventListener('change', handlePersonCountChange);
+        document.getElementById('configureActivitiesBtn').addEventListener('click', openActivityModal);
+        document.getElementById('modalCloseBtn').addEventListener('click', closeActivityModal);
+        document.getElementById('modalCancelBtn').addEventListener('click', closeActivityModal);
+        document.getElementById('modalSaveBtn').addEventListener('click', saveActivities);
+        document.getElementById('addActivityBtn').addEventListener('click', addNewActivity);
+        document.getElementById('newActivityInput').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                addNewActivity();
+            }
+        });
+        document.getElementById('noteInput').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                addNote();
+            }
+        });
+        
+        // Preset buttons
+        document.querySelectorAll('.preset-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const preset = e.target.getAttribute('data-preset');
+                loadPreset(preset);
+            });
+        });
+        
+        // Close modal on overlay click
+        document.getElementById('activityModal').addEventListener('click', (e) => {
+            if (e.target.id === 'activityModal') {
+                closeActivityModal();
+            }
+        });
+        
+        document.getElementById('analyticsModal').addEventListener('click', (e) => {
+            if (e.target.id === 'analyticsModal') {
+                closeAnalytics();
+            }
+        });
+
+        // Keyboard shortcuts
+        document.addEventListener('keydown', (e) => {
+            // Alt+S to start
+            if (e.altKey && e.key === 's' && !state.isRunning) {
+                e.preventDefault();
+                startTimer();
+            }
+            // Alt+T to stop
+            if (e.altKey && e.key === 't' && state.isRunning) {
+                e.preventDefault();
+                stopTimer();
+            }
+            // Alt+E to export
+            if (e.altKey && e.key === 'e') {
+                e.preventDefault();
+                exportToCSV();
+            }
+        });
+
+        // Initialize app
+        loadThemePreference();
+        startRealTimeClock(); // Start the EST clock
+        
+        // Try to load saved state
+        const stateLoaded = loadState();
+        
+        if (!stateLoaded) {
+            // No saved state, initialize fresh
+            initializePeople();
+        } else {
+            // State loaded, update person count selector
+            document.getElementById('personCount').value = state.personCount;
+            updateTimerDisplay(); // Update timer display with loaded time
+        }
+        
+        renderPeople();
+        renderNotes();
+        updateEventCount();
+        updateActivityCountBadge();
+        document.getElementById('addNoteBtn').disabled = !state.isRunning;
+        
+        // Apply theme if loaded
+        if (state.isDarkTheme) {
+            document.body.classList.add('dark-theme');
+            const themeToggle = document.getElementById('themeToggle');
+            themeToggle.textContent = '☀️';
+            themeToggle.setAttribute('aria-label', 'Switch to light mode');
+        }
+    </script>
+</body>
+</html>
